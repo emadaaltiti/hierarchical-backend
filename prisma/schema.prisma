@@ -1,0 +1,95 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "./prisma/generated/schema"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+enum Role {
+  ADMIN
+  MANAGER
+  EMPLOYEE
+}
+
+model User {
+  id             Int         @id @default(autoincrement())
+  username       String      @unique
+  email          String      @unique
+  passwordHash   String
+  fullName       String?
+  role           Role
+
+  // Opposite side of one-to-one (NO fields/references)
+  managedDept    Department? @relation("ManagerDepartment")
+
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  tasks          Task[]      @relation("TaskAssignee")
+}
+
+model Organization {
+  id          Int          @id @default(autoincrement())
+  name        String
+  departments Department[]
+  createdAt   DateTime     @default(now())
+}
+
+model Department {
+  id             Int          @id @default(autoincrement())
+  name           String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  organizationId Int
+
+  projects       Project[]
+
+  // This side owns the one-to-one (fields + references)
+  manager        User?        @relation("ManagerDepartment", fields: [managerId], references: [id])
+  managerId      Int?         @unique   // one manager per department
+
+  createdAt      DateTime     @default(now())
+}
+
+model Project {
+  id            Int           @id @default(autoincrement())
+  name          String
+  department    Department    @relation(fields: [departmentId], references: [id])
+  departmentId  Int
+
+  tasks         Task[]
+  notifications Notification[]
+
+  createdAt     DateTime      @default(now())
+}
+
+model Task {
+  id          Int       @id @default(autoincrement())
+  title       String
+  description String?
+  status      String    @default("open")
+
+  project     Project   @relation(fields: [projectId], references: [id])
+  projectId   Int
+
+  assignee    User?     @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  assigneeId  Int?
+
+  updatedAt   DateTime  @updatedAt
+  createdAt   DateTime  @default(now())
+}
+
+model Notification {
+  id          Int       @id @default(autoincrement())
+  message     String
+
+  projectId   Int?
+  project     Project?  @relation(fields: [projectId], references: [id])
+
+  payload     Json?
+  createdAt   DateTime  @default(now())
+  read        Boolean   @default(false)
+}
